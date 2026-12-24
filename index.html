@@ -77,6 +77,7 @@ footer .love{font-family:'Great Vibes',cursive;font-size:2rem;color:var(--gold)}
 #intro p{opacity:.95;max-width:320px;font-weight:600}
 #intro .btn{font-size:1.15rem;padding:14px 30px;margin-top:8px}
 .hidden{display:none!important}
+.music-top{position:fixed;top:24px;right:14px;z-index:5;padding:8px 14px;font-size:.9rem;background:rgba(90,7,16,.85)}
 </style>
 </head>
 <body>
@@ -109,6 +110,8 @@ footer .love{font-family:'Great Vibes',cursive;font-size:2rem;color:var(--gold)}
   </defs>
 </svg>
 
+<button class="btn ghost hidden music-top" id="musicBtn">🔇 Music off</button>
+
 <div id="intro">
   <svg width="70" height="70" viewBox="0 0 100 100"><use href="#deer"/></svg>
   <h2>A Christmas Gift<br>for Mom &amp; Dad</h2>
@@ -137,7 +140,6 @@ footer .love{font-family:'Great Vibes',cursive;font-size:2rem;color:var(--gold)}
   </div>
   <div class="extras">
     <button class="btn ghost" id="playBtn">⏸ Pause</button>
-    <button class="btn ghost hidden" id="musicBtn">🔊 Music on</button>
   </div>
 </main>
 
@@ -236,28 +238,52 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { prev(); restart(); }
 });
 
-// Music (only if MUSIC_URL is set)
+// Music
 const audio = document.getElementById('music');
 const musicBtn = document.getElementById('musicBtn');
-if (MUSIC_URL) {
-  audio.src = MUSIC_URL;
-  musicBtn.classList.remove('hidden');
-  musicBtn.onclick = () => {
-    if (audio.paused) {
-      audio.play().then(() => { musicBtn.textContent = '🔇 Music off'; })
-        .catch(() => { musicBtn.textContent = '🔊 Tap for music'; });
-    } else { audio.pause(); musicBtn.textContent = '🔊 Music on'; }
-  };
+
+// Convert the embedded song into a blob URL. Phones (especially iPhone Safari)
+// play blob URLs far more reliably than very long data: URIs.
+function toBlobUrl(dataUri) {
+  const parts = dataUri.split(',');
+  const mime = parts[0].match(/:(.*?);/)[1];
+  const bin = atob(parts[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
 }
 
-// Intro overlay: the tap unlocks sound on phones
+if (MUSIC_URL) {
+  audio.src = toBlobUrl(MUSIC_URL);
+  audio.loop = true;
+  audio.volume = 1;
+  audio.load();
+  musicBtn.classList.remove('hidden');
+}
+
+function playMusic() {
+  return audio.play()
+    .then(() => { musicBtn.textContent = '🔇 Music off'; })
+    .catch(() => { musicBtn.textContent = '🔇 Music off'; });
+}
+
+musicBtn.onclick = () => {
+  if (audio.paused) {
+    playMusic();
+  } else {
+    audio.pause();
+    musicBtn.textContent = '🔊 Music on';
+  }
+};
+
+// Music starts by default: try on load (browsers may block until a tap),
+// and again when the first "Open the gift" tap happens.
+if (MUSIC_URL) playMusic();
+
+// Intro overlay
 document.getElementById('startBtn').onclick = () => {
   document.getElementById('intro').classList.add('hide');
-  if (MUSIC_URL) {
-    audio.volume = 1;
-    audio.play().then(() => { musicBtn.textContent = '🔇 Music off'; })
-      .catch(() => { musicBtn.textContent = '🔊 Tap for music'; });
-  }
+  if (MUSIC_URL) playMusic();
   show(0);
   restart();
 };
